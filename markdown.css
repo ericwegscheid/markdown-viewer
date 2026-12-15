@@ -125,6 +125,28 @@ body.markdown-viewer-body {
   content: "+";
 }
 
+/* "#" link to the section, shown while hovering or focusing its heading. */
+.markdown-body .md-heading-anchor {
+  flex: none;
+  color: var(--md-muted);
+  font-weight: 400;
+  text-decoration: none;
+  opacity: 0;
+}
+
+.markdown-body .md-section-toggle:hover > .md-heading-anchor,
+.markdown-body .md-heading-anchor:focus-visible {
+  opacity: 1;
+}
+
+.markdown-body .md-heading-anchor:hover {
+  color: var(--md-link);
+}
+
+@media (hover: none) {
+  .markdown-body .md-heading-anchor { opacity: 1; }
+}
+
 .markdown-body .md-section.collapsed > :not(.md-section-toggle) {
   display: none;
 }

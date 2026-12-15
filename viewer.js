@@ -2,7 +2,8 @@
 // anything else that wants the same output, e.g. a static site build.
 //
 //   MarkdownViewer.parse(raw)             -> HTML string (marked + hljs)
-//   MarkdownViewer.enhance(article, opts) -> collapsible h2/h3 sections, the
+//   MarkdownViewer.enhance(article, opts) -> collapsible h2/h3 sections with
+//                                            "#" links to each, the
 //                                            collapse-all toggle, clickable
 //                                            task-list checkboxes/comments and mermaid
 //                                            diagrams on an attached article
@@ -23,7 +24,8 @@
   const markedOptions = {
     gfm: true,
     breaks: false,
-    headerIds: true,
+    // Heading ids come from headingRenderer() instead (see headingId).
+    headerIds: false,
     mangle: false,
     highlight(code, lang) {
       // Mermaid source is rendered as a diagram later; returning it
@@ -52,11 +54,38 @@
   //   parse(raw, { ticketLinks })    -> same, with custom (or null: no)
   //                                     ticket linking
   function parse(raw, { ticketLinks = DEFAULT_TICKET_LINKS } = {}) {
-    if (!ticketLinks) return marked.parse(raw, markedOptions);
-    const options = Object.assign({}, marked.defaults, markedOptions);
+    const options = Object.assign({}, marked.defaults, markedOptions, {
+      renderer: headingRenderer(),
+    });
+    if (!ticketLinks) return marked.parse(raw, options);
     const tokens = marked.lexer(raw, options);
     linkTickets(tokens, ticketLinks);
     return marked.parser(tokens, options);
+  }
+
+  // A renderer whose headings carry readable, shareable ids (see headingId),
+  // unique within one parse() call.
+  function headingRenderer() {
+    const renderer = new marked.Renderer();
+    const taken = new Set();
+    renderer.heading = (text, level) =>
+      `<h${level} id="${headingId(text, taken)}">${text}</h${level}>\n`;
+    return renderer;
+  }
+
+  // Anchor id for a heading: its visible text with case kept and every run
+  // of other characters turned into "-", e.g. "Draft upgrade notes" ->
+  // "Draft-upgrade-notes", "FLYW-123: Foo & bar" -> "FLYW-123-Foo-bar".
+  // Repeats get "-2", "-3"... html is the heading's rendered inline HTML.
+  function headingId(html, taken) {
+    const text = html
+      .replace(/<[^>]*>/g, "")
+      .replace(/&(amp|lt|gt|quot|#39);/g, (_, e) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" })[e]);
+    const base = text.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "") || "section";
+    let id = base;
+    for (let n = 2; taken.has(id.toLowerCase()); n++) id = `${base}-${n}`;
+    taken.add(id.toLowerCase());
+    return id;
   }
 
   // Turn ticket keys in inline text tokens into links, in place. Code spans
@@ -126,13 +155,25 @@
   }
 
   // Clicking a section's heading toggles the "collapsed" class on its
-  // .md-section, hiding everything in that section but the heading.
+  // .md-section, hiding everything in that section but the heading. Headings
+  // with an id also get an a.md-heading-anchor ("#") linking to themselves,
+  // so a section can be shared by URL; following it doesn't collapse.
   function makeSectionsCollapsible(container) {
     for (const heading of container.querySelectorAll(".md-section > h2, .md-section > h3")) {
       heading.classList.add("md-section-toggle", `md-${heading.tagName.toLowerCase()}-toggle`);
-      heading.addEventListener("click", () => {
+      heading.addEventListener("click", (event) => {
+        if (event.target.closest("a")) return;
         heading.parentElement.classList.toggle("collapsed");
       });
+      if (heading.id) {
+        const anchor = document.createElement("a");
+        anchor.className = "md-heading-anchor";
+        anchor.href = `#${encodeURIComponent(heading.id)}`;
+        anchor.textContent = "#";
+        anchor.title = "Link to this section";
+        anchor.setAttribute("aria-label", `Link to section: ${heading.textContent.trim()}`);
+        heading.appendChild(anchor);
+      }
     }
   }
 
@@ -557,15 +598,35 @@
     return `${location.href.split("#")[0]}#${id}`;
   }
 
+  // The element a URL fragment points at: an exact id match, or else a
+  // heading whose id matches ignoring case and punctuation, so links made
+  // before heading ids kept their case ("#draft-upgrade-notes",
+  // "#flyw-123-foo--bar") still land on the right section.
+  function hashTarget(id) {
+    const exact = document.getElementById(id);
+    if (exact) return exact;
+    const loose = (value) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
+    const wanted = loose(id);
+    if (!wanted) return null;
+    return Array.from(document.querySelectorAll("h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]"))
+      .find((heading) => loose(heading.id) === wanted) || null;
+  }
+
   // Scroll to location.hash, for pages whose DOM was built after load,
   // expanding its enclosing sections first if they're collapsed (a
   // heading's own section stays as it is). The target is also
   // marked .md-target, since :target doesn't match ids added after load.
   function scrollToHash() {
     if (!location.hash) return;
-    const id = decodeURIComponent(location.hash.slice(1));
-    const target = document.getElementById(id);
+    let id = location.hash.slice(1);
+    try {
+      id = decodeURIComponent(id);
+    } catch (_) {
+      // Keep the raw fragment.
+    }
+    const target = hashTarget(id);
     if (!target) return;
+    for (const previous of document.querySelectorAll(".md-target")) previous.classList.remove("md-target");
     for (let s = target.closest(".md-section.collapsed"); s; s = s.parentElement.closest(".md-section.collapsed")) {
       if (s.firstElementChild !== target) s.classList.remove("collapsed");
     }
@@ -598,6 +659,7 @@
     addCollapseAllToggle(article);
     makeTaskListsToggleable(article, storageKey, { url: taskUrl, source: taskSource });
     scrollToHash();
+    window.addEventListener("hashchange", scrollToHash);
     return renderMermaid(article, dark).then(scrollToHash);
   }
 

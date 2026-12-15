@@ -63,6 +63,10 @@ matching `*.md`/`.markdown`/`.mkd`/`.mdown` URLs (declared in
    text into `a.md-ticket-link` links to the ticket (opening in a new tab); code, existing links
    and raw `<a>` contents are skipped. `parse(raw, { ticketLinks })`
    overrides the base URL/prefixes, or `null` disables it.
+   Headings get ids from `headingRenderer()`/`headingId()` instead of
+   marked's `headerIds`: the visible text with case kept and other
+   characters collapsed to `-` (`Draft upgrade notes` →
+   `Draft-upgrade-notes`), `-2`, `-3`… for repeats.
 4. **Post-process** (`enhance()`, after step 5) — `wrapSections()` groups each `<h2>`/`<h3>`
    (`SECTION_LEVELS`) and its following siblings, up to the next heading
    of the same or a higher level, into a
@@ -71,7 +75,10 @@ matching `*.md`/`.markdown`/`.mkd`/`.mdown` URLs (declared in
    alone), and `makeSectionsCollapsible()` wires a click handler on each
    section heading (`.md-section-toggle`) to toggle a `.collapsed` class
    on its own section — this is what
-   `markdown.css` uses to hide/show section bodies. `addCollapseAllToggle()`
+   `markdown.css` uses to hide/show section bodies — and appends an
+   `a.md-heading-anchor` (`#`, shown on hover) linking to the heading's id,
+   so a section can be shared by URL; clicks on links in a heading don't
+   collapse it. `addCollapseAllToggle()`
    then adds a fixed top-right
    `button.md-collapse-all` that collapses all sections (or expands them
    all when every one is already collapsed). `makeTaskListsToggleable()`
@@ -105,7 +112,9 @@ matching `*.md`/`.markdown`/`.mkd`/`.mdown` URLs (declared in
    `prefers-color-scheme`; `<body>` is cleared and replaced with a single
    `article.markdown-body` containing the rendered HTML. In-page anchor
    navigation (`location.hash`) is re-applied manually afterward since the
-   DOM it pointed at no longer exists.
+   DOM it pointed at no longer exists (`scrollToHash()`, also run on
+   `hashchange`). `hashTarget()` falls back to a heading whose id matches
+   ignoring case and punctuation, so pre-1.5.0 lowercase links still work.
 6. **Render diagrams** (`enhance()`) — `renderMermaid()` replaces each
    `pre > code.language-mermaid` with a `div.mermaid` and calls
    `mermaid.run()` using mermaid's `base` theme, with `themeVariables`
