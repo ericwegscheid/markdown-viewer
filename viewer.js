@@ -3,7 +3,7 @@
 //
 //   MarkdownViewer.parse(raw)             -> HTML string (marked + hljs)
 //   MarkdownViewer.enhance(article, opts) -> collapsible h2/h3 sections with
-//                                            "#" links and copy-markdown
+//                                            copy-link and copy-markdown
 //                                            buttons on each, the
 //                                            collapse-all toggle, clickable
 //                                            task-list checkboxes/comments and mermaid
@@ -197,9 +197,9 @@
 
   // Clicking a section's heading toggles the "collapsed" class on its
   // .md-section, hiding everything in that section but the heading. Headings
-  // with an id also get an a.md-heading-anchor ("#") linking to themselves,
-  // so a section can be shared by URL; following it doesn't collapse.
-  function makeSectionsCollapsible(container) {
+  // with an id also get a link icon (a.md-heading-anchor) that copies the
+  // section's URL, url(id), to the clipboard; clicking it doesn't collapse.
+  function makeSectionsCollapsible(container, url) {
     for (const heading of container.querySelectorAll(".md-section > h2, .md-section > h3")) {
       const label = heading.textContent.trim();
       heading.classList.add("md-section-toggle", `md-${heading.tagName.toLowerCase()}-toggle`);
@@ -207,17 +207,34 @@
         if (event.target.closest("a, button")) return;
         heading.parentElement.classList.toggle("collapsed");
       });
-      if (heading.id) {
-        const anchor = document.createElement("a");
-        anchor.className = "md-heading-anchor";
-        anchor.href = `#${encodeURIComponent(heading.id)}`;
-        anchor.textContent = "#";
-        anchor.title = "Link to this section";
-        anchor.setAttribute("aria-label", `Link to section: ${label}`);
-        heading.appendChild(anchor);
-      }
+      if (heading.id) addSectionLink(heading, label, url);
       addSectionCopy(heading, label);
     }
+  }
+
+  // Link icon after a section heading's text. It keeps a real "#id" href, so
+  // opening it in a new tab or copying it from the context menu still works,
+  // but a plain click copies url(id) (the page's shareable URL for the
+  // section) instead of navigating, and marks it .copied for a moment.
+  function addSectionLink(heading, label, url) {
+    const anchor = document.createElement("a");
+    anchor.className = "md-heading-anchor";
+    anchor.href = `#${encodeURIComponent(heading.id)}`;
+    anchor.title = "Copy link to this section";
+    anchor.setAttribute("aria-label", `Copy link to section: ${label}`);
+
+    let timer;
+    anchor.addEventListener("click", (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      copyText(url(heading.id)).then(() => {
+        anchor.classList.add("copied");
+        clearTimeout(timer);
+        timer = setTimeout(() => anchor.classList.remove("copied"), 1500);
+      });
+    });
+
+    heading.appendChild(anchor);
   }
 
   // Button just left of a section heading's +/− that copies the section's
@@ -721,9 +738,11 @@
   //                per page path (localStorage itself is already scoped per
   //                origin). Pass a shared string to share state across
   //                pages, or null to disable persistence.
-  //   taskUrl    - (anchorId) => link to a task item, put in the prompt its
-  //                copy button builds; defaults to this page's URL + "#id".
-  //                Pass one when readers reach the page under another URL.
+  //   taskUrl    - (anchorId) => link to a task item or section heading:
+  //                put in the prompt a task item's copy button builds, and
+  //                copied by a section heading's link icon; defaults to this
+  //                page's URL + "#id". Pass one when readers reach the page
+  //                under another URL.
   //   taskSource - optional text naming where the document's source lives
   //                (a repo path, a file URL), added to that prompt.
   function enhance(
@@ -731,7 +750,7 @@
     { dark = false, storageKey = defaultStorageKey(), taskUrl = defaultTaskUrl, taskSource = "" } = {}
   ) {
     wrapSections(article);
-    makeSectionsCollapsible(article);
+    makeSectionsCollapsible(article, taskUrl);
     addCollapseAllToggle(article);
     makeTaskListsToggleable(article, storageKey, { url: taskUrl, source: taskSource });
     scrollToHash();

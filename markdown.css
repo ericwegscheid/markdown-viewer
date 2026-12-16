@@ -125,26 +125,66 @@ body.markdown-viewer-body {
   content: "+";
 }
 
-/* "#" link to the section, shown while hovering or focusing its heading. */
+/* Link icon that copies the section's URL (see viewer.js's addSectionLink),
+   shown while hovering or focusing its heading, and while it shows the
+   copied check. Material Symbols' "link" icon, inlined like the others. */
 .markdown-body .md-heading-anchor {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
-  color: var(--md-muted);
-  font-weight: 400;
+  align-self: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
   text-decoration: none;
   opacity: 0;
+  transition: background-color 0.2s;
+}
+
+.markdown-body .md-heading-anchor::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  background-color: var(--md-muted);
+  -webkit-mask: no-repeat center / contain;
+  mask: no-repeat center / contain;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M440-280H280q-83 0-141.5-58.5T80-480q0-83 58.5-141.5T280-680h160v80H280q-50 0-85 35t-35 85q0 50 35 85t85 35h160v80ZM320-440v-80h320v80H320Zm200 160v-80h160q50 0 85-35t35-85q0-50-35-85t-85-35H520v-80h160q83 0 141.5 58.5T880-480q0 83-58.5 141.5T680-280H520Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M440-280H280q-83 0-141.5-58.5T80-480q0-83 58.5-141.5T280-680h160v80H280q-50 0-85 35t-35 85q0 50 35 85t85 35h160v80ZM320-440v-80h320v80H320Zm200 160v-80h160q50 0 85-35t35-85q0-50-35-85t-85-35H520v-80h160q83 0 141.5 58.5T880-480q0 83-58.5 141.5T680-280H520Z'/%3E%3C/svg%3E");
 }
 
 .markdown-body .md-section-toggle:hover > .md-heading-anchor,
-.markdown-body .md-heading-anchor:focus-visible {
+.markdown-body .md-heading-anchor:focus-visible,
+.markdown-body .md-heading-anchor.copied {
   opacity: 1;
 }
 
 .markdown-body .md-heading-anchor:hover {
-  color: var(--md-link);
+  background: var(--md-code-bg); /* --brighter */
+}
+
+.markdown-body .md-heading-anchor:hover::before {
+  background-color: var(--md-link);
+}
+
+.markdown-body .md-heading-anchor:focus-visible {
+  outline: 2px solid var(--md-link);
+  outline-offset: 1px;
+}
+
+.markdown-body .md-heading-anchor.copied::before {
+  background-color: var(--md-success);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z'/%3E%3C/svg%3E");
 }
 
 @media (hover: none) {
   .markdown-body .md-heading-anchor { opacity: 1; }
+}
+
+@media print {
+  .markdown-body .md-heading-anchor { display: none; }
 }
 
 /* Copy-section-markdown button (see viewer.js's addSectionCopy), just left

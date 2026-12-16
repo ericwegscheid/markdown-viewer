@@ -79,9 +79,13 @@ matching `*.md`/`.markdown`/`.mkd`/`.mdown` URLs (declared in
    alone), and `makeSectionsCollapsible()` wires a click handler on each
    section heading (`.md-section-toggle`) to toggle a `.collapsed` class
    on its own section — this is what
-   `markdown.css` uses to hide/show section bodies — and appends an
-   `a.md-heading-anchor` (`#`, shown on hover) linking to the heading's id,
-   so a section can be shared by URL, and `addSectionCopy()` appends a
+   `markdown.css` uses to hide/show section bodies — `addSectionLink()`
+   appends an `a.md-heading-anchor` (a link icon, shown on hover) whose
+   href is the heading's id; a plain click copies the section's URL
+   (`enhance()`'s `taskUrl(id)`, so consumers' shareable URLs apply) to the
+   clipboard instead of navigating, and briefly shows a check
+   (`.copied`); modified clicks keep the browser's default. Then
+   `addSectionCopy()` appends a
    `button.md-section-copy` (left of the +/−, which is the heading's
    `::after`) that copies the section's markdown: its own template plus
    those of its nested sections, in order (`sectionSource()`); clicks on
