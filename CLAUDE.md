@@ -67,6 +67,10 @@ matching `*.md`/`.markdown`/`.mkd`/`.mdown` URLs (declared in
    marked's `headerIds`: the visible text with case kept and other
    characters collapsed to `-` (`Draft upgrade notes` →
    `Draft-upgrade-notes`), `-2`, `-3`… for repeats.
+   `embedSectionSources()` then inserts, after each top-level h2/h3, a
+   hidden `<template class="md-section-source">` holding that heading's
+   raw markdown up to the next h1–h3 (escaped, quotes included), so the
+   source is available to `enhance()` even when `parse()` ran at build time.
 4. **Post-process** (`enhance()`, after step 5) — `wrapSections()` groups each `<h2>`/`<h3>`
    (`SECTION_LEVELS`) and its following siblings, up to the next heading
    of the same or a higher level, into a
@@ -77,8 +81,11 @@ matching `*.md`/`.markdown`/`.mkd`/`.mdown` URLs (declared in
    on its own section — this is what
    `markdown.css` uses to hide/show section bodies — and appends an
    `a.md-heading-anchor` (`#`, shown on hover) linking to the heading's id,
-   so a section can be shared by URL; clicks on links in a heading don't
-   collapse it. `addCollapseAllToggle()`
+   so a section can be shared by URL, and `addSectionCopy()` appends a
+   `button.md-section-copy` (left of the +/−, which is the heading's
+   `::after`) that copies the section's markdown: its own template plus
+   those of its nested sections, in order (`sectionSource()`); clicks on
+   links or buttons in a heading don't collapse it. `addCollapseAllToggle()`
    then adds a fixed top-right
    `button.md-collapse-all` that collapses all sections (or expands them
    all when every one is already collapsed). `makeTaskListsToggleable()`

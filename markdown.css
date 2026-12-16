@@ -147,6 +147,64 @@ body.markdown-viewer-body {
   .markdown-body .md-heading-anchor { opacity: 1; }
 }
 
+/* Copy-section-markdown button (see viewer.js's addSectionCopy), just left
+   of the +/−. It takes over the auto margin that pushes the +/− right. */
+.markdown-body .md-section-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  align-self: center;
+  margin-left: auto;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.markdown-body .md-section-toggle:has(> .md-section-copy)::after {
+  margin-left: 0;
+}
+
+.markdown-body .md-section-copy:hover {
+  background: var(--md-code-bg); /* --brighter */
+}
+
+.markdown-body .md-section-copy:focus-visible {
+  outline: 2px solid var(--md-link);
+  outline-offset: 1px;
+}
+
+.markdown-body .md-section-copy::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  background-color: var(--md-muted);
+  -webkit-mask: no-repeat center / contain;
+  mask: no-repeat center / contain;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z'/%3E%3C/svg%3E");
+}
+
+.markdown-body .md-section-copy:hover::before {
+  background-color: var(--md-success);
+}
+
+.markdown-body .md-section-copy.copied::before {
+  background-color: var(--md-success);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z'/%3E%3C/svg%3E");
+}
+
+@media print {
+  .markdown-body .md-section-copy { display: none; }
+}
+
 .markdown-body .md-section.collapsed > :not(.md-section-toggle) {
   display: none;
 }

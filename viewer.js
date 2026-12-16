@@ -3,7 +3,8 @@
 //
 //   MarkdownViewer.parse(raw)             -> HTML string (marked + hljs)
 //   MarkdownViewer.enhance(article, opts) -> collapsible h2/h3 sections with
-//                                            "#" links to each, the
+//                                            "#" links and copy-markdown
+//                                            buttons on each, the
 //                                            collapse-all toggle, clickable
 //                                            task-list checkboxes/comments and mermaid
 //                                            diagrams on an attached article
@@ -57,10 +58,50 @@
     const options = Object.assign({}, marked.defaults, markedOptions, {
       renderer: headingRenderer(),
     });
-    if (!ticketLinks) return marked.parse(raw, options);
     const tokens = marked.lexer(raw, options);
-    linkTickets(tokens, ticketLinks);
-    return marked.parser(tokens, options);
+    if (ticketLinks) linkTickets(tokens, ticketLinks);
+    return marked.parser(embedSectionSources(tokens), options);
+  }
+
+  // After each top-level h2/h3 (SECTION_LEVELS), insert a hidden
+  // <template class="md-section-source"> holding that heading's markdown
+  // source up to the next h1–h3, so enhance() can copy a section's source
+  // even when parse() ran elsewhere (e.g. at build time). A section's full
+  // source is its own template plus those of the sections nested in it, in
+  // order (see sectionSource), so nothing is stored twice.
+  function embedSectionSources(tokens) {
+    const out = [];
+    let current = null;
+    const flush = () => {
+      if (!current) return;
+      const source = escapeHtml(current.parts.join("").replace(/\s+$/, "") + "\n");
+      out.splice(current.at, 0, {
+        type: "html",
+        block: true,
+        pre: false,
+        raw: "",
+        text: `<template class="md-section-source">${source}</template>\n`,
+      });
+      current = null;
+    };
+    for (const token of tokens) {
+      if (token.type === "heading" && token.depth <= Math.max(...SECTION_LEVELS)) {
+        flush();
+        out.push(token);
+        if (SECTION_LEVELS.includes(token.depth)) current = { at: out.length, parts: [token.raw] };
+        continue;
+      }
+      if (current) current.parts.push(token.raw);
+      out.push(token);
+    }
+    flush();
+    return Object.assign(out, { links: tokens.links });
+  }
+
+  // Quotes too, so link rewriting that matches href="..." in the rendered
+  // HTML can't reach into a template's source text.
+  function escapeHtml(value) {
+    return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   }
 
   // A renderer whose headings carry readable, shareable ids (see headingId),
@@ -160,9 +201,10 @@
   // so a section can be shared by URL; following it doesn't collapse.
   function makeSectionsCollapsible(container) {
     for (const heading of container.querySelectorAll(".md-section > h2, .md-section > h3")) {
+      const label = heading.textContent.trim();
       heading.classList.add("md-section-toggle", `md-${heading.tagName.toLowerCase()}-toggle`);
       heading.addEventListener("click", (event) => {
-        if (event.target.closest("a")) return;
+        if (event.target.closest("a, button")) return;
         heading.parentElement.classList.toggle("collapsed");
       });
       if (heading.id) {
@@ -171,10 +213,44 @@
         anchor.href = `#${encodeURIComponent(heading.id)}`;
         anchor.textContent = "#";
         anchor.title = "Link to this section";
-        anchor.setAttribute("aria-label", `Link to section: ${heading.textContent.trim()}`);
+        anchor.setAttribute("aria-label", `Link to section: ${label}`);
         heading.appendChild(anchor);
       }
+      addSectionCopy(heading, label);
     }
+  }
+
+  // Button just left of a section heading's +/− that copies the section's
+  // markdown source (see embedSectionSources). Only added when parse()
+  // embedded the source. Marked .copied for a moment once the copy succeeds.
+  function addSectionCopy(heading, label) {
+    const section = heading.parentElement;
+    if (!section.querySelector(":scope > template.md-section-source")) return;
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "md-section-copy";
+    button.title = "Copy section markdown";
+    button.setAttribute("aria-label", `Copy markdown of section: ${label}`);
+
+    let timer;
+    button.addEventListener("click", () => {
+      copyText(sectionSource(section)).then(() => {
+        button.classList.add("copied");
+        clearTimeout(timer);
+        timer = setTimeout(() => button.classList.remove("copied"), 1500);
+      });
+    });
+
+    heading.appendChild(button);
+  }
+
+  // A section's markdown: its own source followed by its nested sections',
+  // in document order.
+  function sectionSource(section) {
+    return Array.from(section.querySelectorAll("template.md-section-source"))
+      .map((template) => template.content.textContent.replace(/\s+$/, ""))
+      .join("\n\n") + "\n";
   }
 
   // Fixed top-right button that collapses every .md-section, or expands
